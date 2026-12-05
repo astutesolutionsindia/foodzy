@@ -16,7 +16,11 @@
     input, select, textarea { width: 100%; padding: 11px 12px; border: 1px solid #C9D8D1; border-radius: 8px; font-size: 0.95rem; font-family: inherit; }
     button { margin-top: 18px; width: 100%; padding: 13px; border: none; border-radius: 10px; background: var(--green); color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer; }
     button:hover { background: var(--dark); }
+    button:disabled { opacity: 0.65; cursor: not-allowed; }
     .note { background: #EDF7F2; border-left: 4px solid var(--green); padding: 14px 16px; border-radius: 8px; margin-top: 16px; font-size: 0.93rem; }
+    .status-box { display: none; margin-top: 18px; padding: 16px; border-radius: 10px; background: #E7F6EE; border: 1px solid #9AD3B6; color: #0F4D32; }
+    .status-box h3 { margin: 0 0 6px; font-size: 1.05rem; }
+    .gmail-btn { display: inline-block; margin-top: 10px; padding: 9px 14px; background: var(--green); color: #fff !important; border-radius: 8px; text-decoration: none; font-size: 0.9rem; font-weight: 600; }
     ul { padding-left: 20px; }
     li { margin-bottom: 6px; }
     a { color: var(--green); font-weight: 600; }
@@ -37,23 +41,25 @@
     <h2>Option 2: Request Deletion Online</h2>
     <form id="delForm">
       <label for="app">Select App</label>
-      <select id="app" required>
+      <select id="app" name="App" required>
         <option value="Foodzy Customer (in.foodzy.customer)">Foodzy: Food Delivery (Customer)</option>
         <option value="Foodzy Rider (in.foodzy.rider)">Foodzy Rider - Delivery App</option>
         <option value="Foodzy Restaurant Partner (in.foodzy.restaurant)">Foodzy Restaurant Partner</option>
       </select>
 
       <label for="phone">Registered Mobile Number (+91)</label>
-      <input id="phone" type="tel" placeholder="e.g., +91 9876543210" required />
+      <input id="phone" name="Registered_Phone" type="tel" placeholder="e.g., +91 9876543210" required />
 
       <label for="reason">Reason (Optional)</label>
-      <textarea id="reason" rows="3" placeholder="Optional note"></textarea>
+      <textarea id="reason" name="Reason" rows="3" placeholder="Optional note"></textarea>
 
-      <button type="submit">Submit Account Deletion Request</button>
+      <button id="submitBtn" type="submit">Submit Account Deletion Request</button>
     </form>
 
+    <div id="statusBox" class="status-box" role="status"></div>
+
     <div class="note">
-      You can also email <a href="mailto:support@foodzy.in?subject=Foodzy%20Account%20Deletion%20Request">support@foodzy.in</a> directly from your email client or call Customer Care at <strong>080-402-69525</strong> with your registered phone number.
+      You can also email <a href="mailto:support@foodzy.in?subject=Foodzy%20Account%20Deletion%20Request">support@foodzy.in</a> directly or call Customer Care at <strong>080-402-69525</strong> with your registered phone number.
     </div>
 
     <h2>What Data Is Deleted vs. Retained</h2>
@@ -66,19 +72,65 @@
   <footer>&copy; 2026 RHMR Astute Solutions India Private Limited &bull; <a href="/privacy-policy">Privacy Policy</a></footer>
 
   <script>
-    document.getElementById('delForm').addEventListener('submit', function (e) {
+    const form = document.getElementById('delForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const statusBox = document.getElementById('statusBox');
+
+    form.addEventListener('submit', async function (e) {
       e.preventDefault();
       const app = document.getElementById('app').value;
       const phone = document.getElementById('phone').value.trim();
       const reason = document.getElementById('reason').value.trim() || 'Not specified';
-      const subject = encodeURIComponent('Foodzy Account Deletion Request - ' + phone);
-      const body = encodeURIComponent(
-        'Please permanently delete my Foodzy account and associated personal data.\n\n' +
+      const refId = 'FZ-DEL-' + Date.now().toString().slice(-6);
+
+      const subject = 'Foodzy Account Deletion Request (' + refId + ') - ' + phone;
+      const bodyText =
+        'Reference ID: ' + refId + '\n' +
         'App: ' + app + '\n' +
         'Registered Phone: ' + phone + '\n' +
-        'Reason: ' + reason + '\n'
-      );
-      window.location.href = 'mailto:support@foodzy.in?subject=' + subject + '&body=' + body;
+        'Reason: ' + reason;
+
+      const gmailUrl =
+        'https://mail.google.com/mail/?view=cm&fs=1&to=support@foodzy.in' +
+        '&su=' + encodeURIComponent(subject) +
+        '&body=' + encodeURIComponent(bodyText);
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting Request...';
+
+      try {
+        const res = await fetch('https://formsubmit.co/ajax/support@foodzy.in', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({
+            _subject: subject,
+            Reference_ID: refId,
+            App: app,
+            Registered_Phone: phone,
+            Reason: reason,
+            _captcha: 'false'
+          })
+        });
+
+        if (res.ok) {
+          statusBox.style.display = 'block';
+          statusBox.innerHTML =
+            '<h3>Deletion Request Received (' + refId + ')</h3>' +
+            '<p style="margin:0">Your request for <strong>' + phone + '</strong> (' + app + ') has been sent to <strong>support@foodzy.in</strong>. Our team will verify ownership and permanently delete your account within 7 business days.</p>';
+          form.reset();
+        } else {
+          throw new Error('Form endpoint returned ' + res.status);
+        }
+      } catch (_) {
+        statusBox.style.display = 'block';
+        statusBox.innerHTML =
+          '<h3>Complete Your Request via Email (' + refId + ')</h3>' +
+          '<p style="margin:0">Click below to send your pre-filled deletion request directly to <strong>support@foodzy.in</strong> from Gmail:</p>' +
+          '<a class="gmail-btn" href="' + gmailUrl + '" target="_blank" rel="noopener">Send via Gmail</a>';
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Account Deletion Request';
+      }
     });
   </script>
 </body>
